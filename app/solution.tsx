@@ -1,10 +1,10 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { Image } from 'expo-image';
 import { router, Stack } from 'expo-router';
 import { useEffect, useState, type ReactNode } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { ProblemSource } from '@/components/problem-source';
 import { ProblemSolution } from '@/components/solution/problem-solution';
 import { Button, Card } from '@/components/ui/primitives';
 import { AppText } from '@/components/ui/text';
@@ -12,8 +12,8 @@ import { Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { notify } from '@/lib/dialogs';
 import { deleteScan, newScanId, saveScan, useSavedScan } from '@/lib/saved-store';
-import { getScanPhoto } from '@/lib/scan-session';
-import { solvePhoto } from '@/lib/solve-client';
+import { getProblemInput } from '@/lib/scan-session';
+import { solveProblem } from '@/lib/solve-client';
 import type { SolveResult } from '@/types/solution';
 
 type State =
@@ -30,7 +30,7 @@ const LOADING_MESSAGES = [
 
 export default function SolutionScreen() {
   const { colors } = useTheme();
-  const [photo] = useState(getScanPhoto);
+  const [input] = useState(getProblemInput);
   const [state, setState] = useState<State>({ phase: 'loading' });
   const [attempt, setAttempt] = useState(0);
   const [scanId] = useState(newScanId);
@@ -38,15 +38,15 @@ export default function SolutionScreen() {
   const [saving, setSaving] = useState(false);
 
   const result = state.phase === 'done' ? state.result : null;
-  const canSave = !!photo && !!result && result.status === 'solved' && result.problems.length > 0;
+  const canSave = !!input && !!result && result.status === 'solved' && result.problems.length > 0;
   const isSaved = !!savedScan;
 
   async function toggleSaved() {
-    if (!photo || !result || saving) return;
+    if (!input || !result || saving) return;
     setSaving(true);
     try {
       if (isSaved) await deleteScan(scanId);
-      else await saveScan(scanId, photo, result);
+      else await saveScan(scanId, input, result);
     } catch (e) {
       notify(
         isSaved ? "Couldn't remove" : "Couldn't save",
@@ -58,10 +58,10 @@ export default function SolutionScreen() {
   }
 
   useEffect(() => {
-    if (!photo) return;
+    if (!input) return;
     const controller = new AbortController();
     setState({ phase: 'loading' });
-    solvePhoto(photo, controller.signal)
+    solveProblem(input, controller.signal)
       .then((result) => setState({ phase: 'done', result }))
       .catch((e: unknown) => {
         if (controller.signal.aborted) return;
@@ -71,15 +71,15 @@ export default function SolutionScreen() {
         });
       });
     return () => controller.abort();
-  }, [photo, attempt]);
+  }, [input, attempt]);
 
-  if (!photo) {
+  if (!input) {
     return (
       <Centered>
         <Ionicons name="image-outline" size={40} color={colors.textMuted} />
-        <AppText variant="heading">No photo selected</AppText>
+        <AppText variant="heading">No problem yet</AppText>
         <AppText variant="body" muted style={styles.center}>
-          Take or upload a photo from the Dashboard to get a solution.
+          Take a photo, upload one, or type a problem on the Dashboard to get a solution.
         </AppText>
         <Button label="Back to Dashboard" onPress={() => router.back()} />
       </Centered>
@@ -96,10 +96,12 @@ export default function SolutionScreen() {
         }}
       />
       <ScrollView contentContainerStyle={styles.content}>
-        {/* The scanned photo */}
-        <View style={[styles.photoFrame, { backgroundColor: colors.surfaceAlt }]}>
-          <Image source={{ uri: photo.uri }} style={styles.photo} contentFit="contain" />
-        </View>
+        {/* The photo or typed problem */}
+        <ProblemSource
+          imageUri={input.kind === 'photo' ? input.photo.uri : null}
+          text={input.kind === 'text' ? input.text : null}
+          height={180}
+        />
 
         {canSave ? <SaveBar saved={isSaved} busy={saving} onToggle={toggleSaved} /> : null}
 
@@ -118,13 +120,13 @@ export default function SolutionScreen() {
           </Card>
         ) : null}
 
-        {state.phase === 'done' ? <Results result={state.result} /> : null}
+        {state.phase === 'done' ? <Results result={state.result} typed={input.kind === 'text'} /> : null}
       </ScrollView>
     </SafeAreaView>
   );
 }
 
-function Results({ result }: { result: SolveResult }) {
+function Results({ result, typed }: { result: SolveResult; typed: boolean }) {
   const { colors } = useTheme();
 
   if (result.status !== 'solved' || result.problems.length === 0) {
@@ -132,11 +134,17 @@ function Results({ result }: { result: SolveResult }) {
     return (
       <Card style={styles.messageCard}>
         <Ionicons name={unreadable ? 'eye-off-outline' : 'help-circle-outline'} size={32} color={colors.warning} />
-        <AppText variant="heading">{unreadable ? "Couldn't read the photo" : 'No math problem found'}</AppText>
-        <AppText variant="body" muted style={styles.center}>
-          {result.message ?? 'Try a clearer, closer photo of the problem.'}
+        <AppText variant="heading">
+          {unreadable ? (typed ? "Couldn't understand that" : "Couldn't read the photo") : 'No math problem found'}
         </AppText>
-        <Button label="Take another photo" icon="camera" onPress={() => router.back()} />
+        <AppText variant="body" muted style={styles.center}>
+          {result.message ?? (typed ? 'Try writing the problem another way.' : 'Try a clearer, closer photo of the problem.')}
+        </AppText>
+        <Button
+          label={typed ? 'Edit your problem' : 'Take another photo'}
+          icon={typed ? 'create-outline' : 'camera'}
+          onPress={() => router.back()}
+        />
       </Card>
     );
   }
@@ -240,8 +248,6 @@ const styles = StyleSheet.create({
     maxWidth: 640,
     alignSelf: 'center',
   },
-  photoFrame: { width: '100%', height: 180, borderRadius: Radius.lg, overflow: 'hidden' },
-  photo: { width: '100%', height: '100%' },
   messageCard: { alignItems: 'center', gap: Spacing.md, paddingVertical: Spacing.xxl },
   actions: { flexDirection: 'row', alignSelf: 'stretch' },
   results: { gap: Spacing.xxl },

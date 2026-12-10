@@ -35,13 +35,19 @@ export function SavedScanCard({ scan, onLongPress }: Props) {
         { backgroundColor: colors.surface, borderColor: colors.border },
         pressed && styles.pressed,
       ]}>
-      <Image
-        source={{ uri: scan.imageUri }}
-        style={[styles.thumb, { backgroundColor: colors.surfaceAlt }]}
-        contentFit="cover"
-        transition={150}
-        accessibilityIgnoresInvertColors
-      />
+      {scan.imageUri ? (
+        <Image
+          source={{ uri: scan.imageUri }}
+          style={[styles.thumb, { backgroundColor: colors.surfaceAlt }]}
+          contentFit="cover"
+          transition={150}
+          accessibilityIgnoresInvertColors
+        />
+      ) : (
+        <View style={[styles.thumb, styles.typedThumb, { backgroundColor: colors.primarySoft }]}>
+          <Ionicons name="create-outline" size={26} color={colors.primary} />
+        </View>
+      )}
       <View style={styles.body}>
         <AppText variant="math" numberOfLines={2} style={styles.question}>
           {first?.question ?? 'Saved scan'}
@@ -78,6 +84,7 @@ const styles = StyleSheet.create({
   },
   pressed: { opacity: 0.75 },
   thumb: { width: 72, height: 72, borderRadius: Radius.md },
+  typedThumb: { alignItems: 'center', justifyContent: 'center' },
   body: { flex: 1, gap: 4 },
   question: { fontSize: 15, lineHeight: 21 },
   answer: { fontWeight: '700' },

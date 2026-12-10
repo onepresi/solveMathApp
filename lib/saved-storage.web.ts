@@ -8,7 +8,7 @@ import type { SavedScan, SavedScanMeta, SavedStorage } from '@/types/saved';
 const DB_NAME = 'solvemath';
 const STORE = 'saved-scans';
 
-type StoredRecord = SavedScanMeta & { image: Blob };
+type StoredRecord = SavedScanMeta & { image: Blob | null };
 
 let dbPromise: Promise<IDBDatabase> | null = null;
 
@@ -46,7 +46,7 @@ async function run<T>(mode: IDBTransactionMode, action: (store: IDBObjectStore) 
 }
 
 function toScan({ image, ...meta }: StoredRecord): SavedScan {
-  return { ...meta, imageUri: URL.createObjectURL(image) };
+  return { ...meta, imageUri: image ? URL.createObjectURL(image) : null };
 }
 
 export const savedStorage: SavedStorage = {
@@ -56,7 +56,7 @@ export const savedStorage: SavedStorage = {
   },
 
   async add(meta, imageUri) {
-    const image = await (await fetch(imageUri)).blob();
+    const image = imageUri ? await (await fetch(imageUri)).blob() : null;
     const record: StoredRecord = { ...meta, image };
     await run('readwrite', (s) => s.put(record));
     return toScan(record);

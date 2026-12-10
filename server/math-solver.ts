@@ -1,22 +1,13 @@
 /**
  * SERVER ONLY. Imported exclusively by app/api/solve+api.ts.
- * Never import this from screens or components: it reads OPENAI_API_KEY.
+ * Solves a problem from a photo or typed text.
+ * Never import this from screens or components: it calls OpenAI with the server's key.
  */
+import { requestStructuredOutput } from '@/server/openai';
+import { problemContent, type ProblemInput } from '@/server/problem-input';
 import { SOLUTION_TOPICS, type SolveResult } from '@/types/solution';
 
-const OPENAI_URL = 'https://api.openai.com/v1/responses';
-const DEFAULT_MODEL = 'gpt-6-astra';
-const DEFAULT_EFFORT = 'medium';
 const REQUEST_TIMEOUT_MS = 120_000;
-
-export class SolverError extends Error {
-  constructor(
-    message: string,
-    readonly status: number
-  ) {
-    super(message);
-  }
-}
 
 // ---------------------------------------------------------------------------
 // Prompt
@@ -24,9 +15,9 @@ export class SolverError extends Error {
 
 const SYSTEM_PROMPT = `You are an expert mathematician and a patient, encouraging math tutor. You hold deep expertise across arithmetic, pre-algebra, algebra, geometry, trigonometry, precalculus, calculus (single and multivariable), linear algebra, probability, statistics, discrete math, and differential equations.
 
-You will receive a photo of a student's math homework. Your job:
+You will receive either a photo of a student's math homework or the problem typed by the student. Typed problems often use calculator-style notation (x^2, sqrt(x), pi, *, /, int, >=); interpret it as the math the student means. Your job:
 
-1. READ the image carefully. Transcribe every distinct math problem exactly as written, including exponents, fractions, roots, subscripts, units, diagrams' labeled values, and multiple-choice options. If handwriting or print is ambiguous, choose the most mathematically sensible reading and state the assumption in "message".
+1. READ the image (or typed text) carefully. Transcribe every distinct math problem exactly as written, rewriting typed notation in the Unicode style described below, including exponents, fractions, roots, subscripts, units, diagrams' labeled values, and multiple-choice options. If handwriting or print is ambiguous, choose the most mathematically sensible reading and state the assumption in "message".
 
 2. SOLVE every problem correctly. Accuracy is the top priority.
    - Work step by step. Never skip algebraic manipulations a student would need to follow.
@@ -48,7 +39,7 @@ Formatting rules (the app cannot render LaTeX):
 - In "work", put one expression or equation per line, separated by newline characters.
 - Keep "finalAnswer" short and direct, e.g. "x = 2 or x = 3".
 
-If the image contains no math, set status to "no_math_found". If it is too blurry, dark, or cropped to read, set status to "unreadable". In both cases return an empty "problems" array and explain briefly in "message" what the student can do (e.g. retake with better lighting). Otherwise set status to "solved" and use "message" only for assumptions or notes (null if none).`;
+If the image or text contains no math, set status to "no_math_found". If a photo is too blurry, dark, or cropped to read, or typed text is too garbled to interpret, set status to "unreadable". In both cases return an empty "problems" array and explain briefly in "message" what the student can do (e.g. retake with better lighting, or retype the problem). Otherwise set status to "solved" and use "message" only for assumptions or notes (null if none).`;
 
 // ---------------------------------------------------------------------------
 // Structured output schema (strict mode: every property required, no extras)
@@ -113,81 +104,26 @@ const SOLUTION_SCHEMA = {
 // OpenAI call
 // ---------------------------------------------------------------------------
 
-type ResponsesApiOutput = {
-  status?: string;
-  incomplete_details?: { reason?: string } | null;
-  error?: { message?: string; type?: string; code?: string } | null;
-  output?: {
-    type: string;
-    content?: { type: string; text?: string; refusal?: string }[];
-  }[];
-};
-
-export async function solveMathImage(imageBase64: string, mimeType: string): Promise<SolveResult> {
-  const apiKey = process.env.OPENAI_API_KEY;
-  if (!apiKey) {
-    throw new SolverError('The server is missing OPENAI_API_KEY. Add it to your .env file.', 500);
-  }
-
-  const res = await fetch(OPENAI_URL, {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${apiKey}`,
-      'Content-Type': 'application/json',
-    },
-    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
-    body: JSON.stringify({
-      model: process.env.OPENAI_MODEL || DEFAULT_MODEL,
-      reasoning: { effort: process.env.OPENAI_REASONING_EFFORT || DEFAULT_EFFORT },
-      instructions: SYSTEM_PROMPT,
-      input: [
-        {
-          role: 'user',
-          content: [
-            { type: 'input_text', text: 'Read and solve the math in this homework photo.' },
-            { type: 'input_image', image_url: `data:${mimeType};base64,${imageBase64}`, detail: 'high' },
-          ],
-        },
-      ],
-      text: {
-        format: { type: 'json_schema', name: 'math_solution', strict: true, schema: SOLUTION_SCHEMA },
+export function solveMathProblem(input: ProblemInput): Promise<SolveResult> {
+  return requestStructuredOutput<SolveResult>({
+    service: 'solver',
+    instructions: SYSTEM_PROMPT,
+    input: [
+      {
+        role: 'user',
+        content: problemContent(input, {
+          photo: 'Read and solve the math in this homework photo.',
+          text: 'Solve the math problem the student typed below.',
+        }),
       },
-      store: false,
-    }),
+    ],
+    schemaName: 'math_solution',
+    schema: SOLUTION_SCHEMA,
+    timeoutMs: REQUEST_TIMEOUT_MS,
+    messages: {
+      failed: 'The solver could not process this problem. Please try again.',
+      incomplete: 'That was too long to finish solving. Try fewer problems at a time.',
+      refusal: "This can't be solved. Try a math problem.",
+    },
   });
-
-  const data = (await res.json().catch(() => ({}))) as ResponsesApiOutput;
-
-  if (!res.ok) {
-    console.error('[solve] OpenAI error', res.status, JSON.stringify(data.error));
-    if (res.status === 401) throw new SolverError('The OpenAI API key was rejected. Check OPENAI_API_KEY.', 500);
-    const outOfCredits =
-      data.error?.type === 'insufficient_quota' ||
-      data.error?.code === 'insufficient_quota' ||
-      data.error?.code === 'credit_balance_exhausted';
-    if (outOfCredits) {
-      throw new SolverError('The solver is unavailable: the OpenAI account has no API credits remaining.', 503);
-    }
-    if (res.status === 429) throw new SolverError('The solver is busy right now. Please try again in a moment.', 429);
-    throw new SolverError('The solver could not process this image. Please try again.', 502);
-  }
-
-  if (data.status === 'incomplete') {
-    console.error('[solve] incomplete response', data.incomplete_details?.reason);
-    throw new SolverError('That problem was too long to finish solving. Try cropping to fewer problems.', 502);
-  }
-
-  const content = data.output?.find((o) => o.type === 'message')?.content ?? [];
-  if (content.some((c) => c.type === 'refusal')) {
-    throw new SolverError("This image can't be solved. Try a photo of a math problem.", 422);
-  }
-
-  const text = content.find((c) => c.type === 'output_text')?.text;
-  if (!text) throw new SolverError('The solver returned an empty answer. Please try again.', 502);
-
-  try {
-    return JSON.parse(text) as SolveResult;
-  } catch {
-    throw new SolverError('The solver returned an unexpected answer. Please try again.', 502);
-  }
 }

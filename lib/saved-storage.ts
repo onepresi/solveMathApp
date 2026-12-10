@@ -4,13 +4,14 @@ import type { SavedScan, SavedScanMeta, SavedStorage } from '@/types/saved';
 
 /**
  * Native storage: each photo is a JPEG in the app's document directory, which
- * the OS does not clear, and an index.json lists the saved solutions.
+ * the OS does not clear, and an index.json lists the saved solutions. Typed
+ * problems have no photo (`image: null`).
  *
  * The index stores file names, not full URIs, because the app container
  * path on iOS can change between app updates.
  */
 
-type StoredRecord = SavedScanMeta & { image: string };
+type StoredRecord = SavedScanMeta & { image: string | null };
 type IndexFile = { version: 1; scans: StoredRecord[] };
 
 const folder = () => new Directory(Paths.document, 'saved-scans');
@@ -54,7 +55,7 @@ function writeIndex(next: StoredRecord[]) {
 
 function toScan(record: StoredRecord): SavedScan {
   const { image, ...meta } = record;
-  return { ...meta, imageUri: imageFile(image).uri };
+  return { ...meta, imageUri: image ? imageFile(image).uri : null };
 }
 
 async function getRecords() {
@@ -66,21 +67,23 @@ export const savedStorage: SavedStorage = {
   async loadAll() {
     const all = await getRecords();
     // Skip any entry whose photo has gone missing.
-    return all.filter((r) => imageFile(r.image).exists).map(toScan);
+    return all.filter((r) => !r.image || imageFile(r.image).exists).map(toScan);
   },
 
   async add(meta, imageUri) {
     ensureFolder();
-    const name = `${meta.id}.jpg`;
-    const dest = imageFile(name);
-    if (dest.exists) dest.delete();
-    new File(imageUri).move(dest);
+    const name = imageUri ? `${meta.id}.jpg` : null;
+    const dest = name ? imageFile(name) : null;
+    if (imageUri && dest) {
+      if (dest.exists) dest.delete();
+      new File(imageUri).move(dest);
+    }
 
     const record: StoredRecord = { ...meta, image: name };
     try {
       writeIndex([record, ...(await getRecords()).filter((r) => r.id !== meta.id)]);
     } catch (e) {
-      if (dest.exists) dest.delete();
+      if (dest?.exists) dest.delete();
       throw e;
     }
     return toScan(record);
@@ -90,7 +93,7 @@ export const savedStorage: SavedStorage = {
     const all = await getRecords();
     const record = all.find((r) => r.id === id);
     writeIndex(all.filter((r) => r.id !== id));
-    if (record) {
+    if (record?.image) {
       const file = imageFile(record.image);
       if (file.exists) file.delete();
     }

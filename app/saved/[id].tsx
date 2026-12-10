@@ -1,11 +1,11 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { Image } from 'expo-image';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { EmptyState } from '@/components/empty-state';
+import { ProblemSource } from '@/components/problem-source';
 import { ProblemSolution } from '@/components/solution/problem-solution';
 import { Button } from '@/components/ui/primitives';
 import { AppText } from '@/components/ui/text';
@@ -24,7 +24,7 @@ export default function SavedScanScreen() {
     if (!scan || deleting) return;
     const ok = await confirmDestructive(
       'Delete saved problem?',
-      'The photo and its solution will be removed from this device.'
+      'This problem and its solution will be removed from this device.'
     );
     if (!ok) return;
     setDeleting(true);
@@ -89,14 +89,7 @@ export default function SavedScanScreen() {
     <SafeAreaView edges={['bottom']} style={[styles.flex, { backgroundColor: colors.background }]}>
       {header}
       <ScrollView contentContainerStyle={styles.content}>
-        <View style={[styles.photoFrame, { backgroundColor: colors.surfaceAlt }]}>
-          <Image
-            source={{ uri: scan.imageUri }}
-            style={styles.photo}
-            contentFit="contain"
-            accessibilityLabel="Scanned photo"
-          />
-        </View>
+        <ProblemSource imageUri={scan.imageUri} text={scan.typedText} height={240} />
 
         <View style={styles.metaRow}>
           <Ionicons name="bookmark" size={14} color={colors.primary} />
@@ -150,8 +143,6 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
   },
   headerButton: { paddingHorizontal: Spacing.sm, paddingVertical: Spacing.xs },
-  photoFrame: { width: '100%', height: 240, borderRadius: Radius.lg, overflow: 'hidden' },
-  photo: { width: '100%', height: '100%' },
   metaRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.xs, marginTop: -Spacing.sm },
   note: {
     flexDirection: 'row',

@@ -3,6 +3,7 @@ import { useEffect, useSyncExternalStore } from 'react';
 import { Platform } from 'react-native';
 
 import type { PickedPhoto } from '@/hooks/use-photo-picker';
+import type { ProblemInput } from '@/lib/scan-session';
 import { savedStorage } from '@/lib/saved-storage';
 import type { SavedScan } from '@/types/saved';
 import type { SolveResult } from '@/types/solution';
@@ -97,20 +98,30 @@ export function useSavedScan(id: string | undefined) {
   return { status, scan: id ? scans.find((s) => s.id === id) : undefined };
 }
 
-export async function saveScan(id: string, photo: PickedPhoto, result: SolveResult) {
+/** Saves a solved problem: its photo (if any), typed text (if any), and the full solution. */
+export async function saveScan(id: string, input: ProblemInput, result: SolveResult) {
   await load();
   return enqueue(async () => {
-    let image: Awaited<ReturnType<typeof encodeForStorage>>;
-    try {
-      image = await encodeForStorage(photo);
-    } catch {
-      throw new Error("Couldn't prepare this photo for saving. Please try again.");
+    let image: Awaited<ReturnType<typeof encodeForStorage>> | null = null;
+    if (input.kind === 'photo') {
+      try {
+        image = await encodeForStorage(input.photo);
+      } catch {
+        throw new Error("Couldn't prepare this photo for saving. Please try again.");
+      }
     }
     let scan: SavedScan;
     try {
       scan = await savedStorage.add(
-        { id, savedAt: Date.now(), imageWidth: image.width, imageHeight: image.height, result },
-        image.uri
+        {
+          id,
+          savedAt: Date.now(),
+          imageWidth: image?.width ?? 0,
+          imageHeight: image?.height ?? 0,
+          typedText: input.kind === 'text' ? input.text : null,
+          result,
+        },
+        image?.uri ?? null
       );
     } catch (e) {
       throw new Error(
@@ -130,7 +141,7 @@ export async function deleteScan(id: string) {
     await savedStorage.remove(id);
     const removed = state.scans.find((s) => s.id === id);
     setState({ ...state, scans: state.scans.filter((s) => s.id !== id) });
-    if (Platform.OS === 'web' && removed?.imageUri.startsWith('blob:')) URL.revokeObjectURL(removed.imageUri);
+    if (Platform.OS === 'web' && removed?.imageUri?.startsWith('blob:')) URL.revokeObjectURL(removed.imageUri);
   });
 }
 
@@ -139,7 +150,7 @@ export async function deleteAllScans() {
   return enqueue(async () => {
     await savedStorage.clear();
     if (Platform.OS === 'web') {
-      state.scans.forEach((s) => s.imageUri.startsWith('blob:') && URL.revokeObjectURL(s.imageUri));
+      state.scans.forEach((s) => s.imageUri?.startsWith('blob:') && URL.revokeObjectURL(s.imageUri));
     }
     setState({ ...state, scans: [] });
   });
@@ -156,8 +167,7 @@ export function countProblems(scans: SavedScan[]) {
 
 /** Text used for searching a saved scan. */
 export function searchableText(scan: SavedScan) {
-  return scan.result.problems
-    .flatMap((p) => [p.question, p.finalAnswer, p.topic, ...p.keyConcepts])
+  return [scan.typedText ?? '', ...scan.result.problems.flatMap((p) => [p.question, p.finalAnswer, p.topic, ...p.keyConcepts])]
     .join(' ')
     .toLowerCase();
 }

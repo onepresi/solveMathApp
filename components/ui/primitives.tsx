@@ -25,7 +25,7 @@ export function Card({ children, style, onPress }: CardProps) {
   if (!onPress) return <View style={base}>{children}</View>;
 
   return (
-    <Pressable onPress={onPress} style={({ pressed }) => [base, pressed && styles.pressed]}>
+    <Pressable onPress={onPress} accessibilityRole="button" style={({ pressed }) => [base, pressed && styles.pressed]}>
       {children}
     </Pressable>
   );

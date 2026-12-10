@@ -44,7 +44,7 @@ export default function SavedScreen() {
   async function confirmDelete(scan: SavedScan) {
     const ok = await confirmDestructive(
       'Delete saved problem?',
-      'The photo and its solution will be removed from this device.'
+      'This problem and its solution will be removed from this device.'
     );
     if (!ok) return;
     try {

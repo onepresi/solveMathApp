@@ -1,26 +1,22 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
-import { PhotoCaptureWidget } from '@/components/photo-capture-widget';
+import { ProblemInputWidget } from '@/components/problem-input-widget';
 import { SavedScanCard } from '@/components/saved-scan-card';
 import { Card, IconBadge, ProgressBar, SectionHeader, type IconName } from '@/components/ui/primitives';
 import { Screen } from '@/components/ui/screen';
 import { AppText } from '@/components/ui/text';
-import { Radius, Spacing } from '@/constants/theme';
+import { Spacing } from '@/constants/theme';
+import { QUIZ_SECTIONS } from '@/constants/quiz-modules';
 import { TOPICS } from '@/constants/topics';
 import { usePhotoPicker } from '@/hooks/use-photo-picker';
 import { useTheme } from '@/hooks/use-theme';
 import { countProblems, useSavedScans } from '@/lib/saved-store';
-import { setScanPhoto } from '@/lib/scan-session';
+import { setProblemInput } from '@/lib/scan-session';
 import { SOLUTION_TOPICS } from '@/types/solution';
 
-const QUICK_ACTIONS: { label: string; icon: IconName }[] = [
-  { label: 'Type it', icon: 'create-outline' },
-  { label: 'Draw it', icon: 'brush-outline' },
-  { label: 'Graph it', icon: 'stats-chart-outline' },
-  { label: 'Calculator', icon: 'calculator-outline' },
-];
+const QUIZ_MODULE_COUNT = QUIZ_SECTIONS.reduce((n, s) => n + s.modules.length, 0);
 
 function greeting() {
   const hour = new Date().getHours();
@@ -44,40 +40,39 @@ export default function DashboardScreen() {
 
   return (
     <Screen title={greeting()} subtitle="Ready to crack some math?">
-      {/* Photo capture widget: take or upload a problem photo, then preview it */}
-      <PhotoCaptureWidget
+      {/* Add a problem by camera, library, or typing; then graph or solve it */}
+      <ProblemInputWidget
         photo={photo}
         busy={busy}
         onTakePhoto={takePhoto}
         onPickPhoto={pickPhoto}
-        onClear={clear}
-        onSolve={() => {
-          if (!photo) return;
-          setScanPhoto(photo);
-          router.push('/solution');
+        onClearPhoto={clear}
+        onSubmit={(action, input) => {
+          setProblemInput(input);
+          router.push(action === 'graph' ? '/graph' : '/solution');
         }}
       />
 
-      {/* Quick actions */}
-      <View style={styles.quickRow}>
-        {QUICK_ACTIONS.map((a) => (
-          <Pressable key={a.label} style={styles.quickItem}>
-            <View style={[styles.quickIcon, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-              <Ionicons name={a.icon} size={22} color={colors.primary} />
-            </View>
-            <AppText variant="caption" muted numberOfLines={1}>
-              {a.label}
-            </AppText>
-          </Pressable>
-        ))}
-      </View>
+      {/* Shortcut to quizzes */}
+      <Card onPress={() => router.navigate('/quiz')} style={styles.practice}>
+        <IconBadge icon="trophy-outline" color={colors.warning} size={40} />
+        <View style={styles.flex}>
+          <AppText variant="subheading">Practice with a quiz</AppText>
+          <AppText variant="caption" muted>
+            Fresh questions for {QUIZ_MODULE_COUNT} undergraduate modules
+          </AppText>
+        </View>
+        <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
+      </Card>
 
-      {/* Stats from saved problems */}
-      <View style={styles.statsRow}>
-        <StatTile icon="bookmark" color={colors.primary} value={`${scans.length}`} label="Saved scans" />
-        <StatTile icon="checkmark-done" color={colors.success} value={`${countProblems(scans)}`} label="Problems" />
-        <StatTile icon="layers" color={colors.warning} value={`${topicStats.length}`} label="Topics" />
-      </View>
+      {/* Stats from saved problems (hidden until there's something to count) */}
+      {scans.length > 0 ? (
+        <View style={styles.statsRow}>
+          <StatTile icon="bookmark" color={colors.primary} value={`${scans.length}`} label="Saved" />
+          <StatTile icon="checkmark-done" color={colors.success} value={`${countProblems(scans)}`} label="Problems" />
+          <StatTile icon="layers" color={colors.warning} value={`${topicStats.length}`} label="Topics" />
+        </View>
+      ) : null}
 
       {/* Recently saved */}
       <SectionHeader
@@ -89,7 +84,7 @@ export default function DashboardScreen() {
         <Card style={styles.emptyRow}>
           <IconBadge icon="bookmark-outline" color={colors.primary} size={40} />
           <AppText variant="caption" muted style={styles.flex}>
-            Solve a problem and tap Save. Your photo and full solution will show up here.
+            Solve a problem and tap Save to keep it. It will show up here.
           </AppText>
         </Card>
       ) : (
@@ -142,17 +137,7 @@ function StatTile({ icon, color, value, label }: { icon: IconName; color: string
 }
 
 const styles = StyleSheet.create({
-  quickRow: { flexDirection: 'row', justifyContent: 'space-between', gap: Spacing.sm },
-  quickItem: { flex: 1, alignItems: 'center', gap: 6 },
-  quickIcon: {
-    width: '100%',
-    aspectRatio: 1,
-    maxWidth: 64,
-    borderRadius: Radius.lg,
-    borderWidth: StyleSheet.hairlineWidth,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+  practice: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md, paddingVertical: Spacing.md },
   statsRow: { flexDirection: 'row', gap: Spacing.sm },
   statTile: { flex: 1, gap: 4, padding: Spacing.md },
   list: { gap: Spacing.sm },

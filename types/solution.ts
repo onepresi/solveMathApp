@@ -42,10 +42,18 @@ export type SolveResult = {
   problems: SolvedProblem[];
 };
 
-export type SolveRequestBody = {
-  /** Raw base64 (no data: prefix). */
+/** A photo of the problem. Raw base64, no data: prefix. */
+export type ImageProblemBody = {
   imageBase64: string;
   mimeType: 'image/jpeg' | 'image/png' | 'image/webp';
 };
+
+/** The problem typed by the student. */
+export type TextProblemBody = { text: string };
+
+/** Body for /api/solve and /api/graph: a photo or typed text. */
+export type ProblemRequestBody = ImageProblemBody | TextProblemBody;
+
+export type SolveRequestBody = ProblemRequestBody;
 
 export type SolveErrorBody = { error: string };
