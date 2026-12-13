@@ -35,6 +35,8 @@ export default function RootLayout() {
         <Stack.Screen name="graph" options={{ title: 'Graph', headerBackTitle: 'Back' }} />
         <Stack.Screen name="saved/[id]" options={{ title: 'Saved problem', headerBackTitle: 'Saved' }} />
         <Stack.Screen name="quiz/[moduleId]" options={{ title: 'Quiz', headerBackTitle: 'Quiz' }} />
+        <Stack.Screen name="learn/[moduleId]" options={{ title: 'Lessons', headerBackTitle: 'Learn' }} />
+        <Stack.Screen name="lesson" options={{ title: 'Lesson', headerBackTitle: 'Back' }} />
       </Stack>
       <StatusBar style="auto" />
     </ThemeProvider>

@@ -28,9 +28,13 @@ export type QuizResponse = {
   questions: QuizQuestion[];
 };
 
-export type QuizRequestBody = {
+/** One batch of a quiz planned by the app (lib/quiz-plan.ts). */
+export type QuizBatchRequestBody = {
   moduleId: string;
-  count: QuizLength;
+  slots: { subtopic: string; difficulty: QuizQuestion['difficulty'] }[];
+  /** 1-based position of this batch, and how many batches the quiz has. */
+  part: number;
+  parts: number;
 };
 
 export type QuizErrorBody = { error: string };

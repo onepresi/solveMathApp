@@ -25,6 +25,8 @@ type StructuredRequest = {
   schemaName: string;
   schema: object;
   timeoutMs: number;
+  /** Reasoning effort for this task; falls back to OPENAI_REASONING_EFFORT, then medium. */
+  effort?: string;
   messages: {
     /** OpenAI rejected the request for a reason other than auth, credits, or rate limits. */
     failed: string;
@@ -61,7 +63,7 @@ export async function requestStructuredOutput<T>(req: StructuredRequest): Promis
     signal: AbortSignal.timeout(req.timeoutMs),
     body: JSON.stringify({
       model: process.env.OPENAI_MODEL || DEFAULT_MODEL,
-      reasoning: { effort: process.env.OPENAI_REASONING_EFFORT || DEFAULT_EFFORT },
+      reasoning: { effort: req.effort || process.env.OPENAI_REASONING_EFFORT || DEFAULT_EFFORT },
       instructions: req.instructions,
       input: req.input,
       text: {

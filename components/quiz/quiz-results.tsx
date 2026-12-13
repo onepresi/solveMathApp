@@ -1,18 +1,20 @@
-import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { Pressable, StyleSheet, View } from 'react-native';
 
-import { QuestionCard } from '@/components/quiz/question-card';
-import { Button, Card, Chip, ProgressBar, Tag } from '@/components/ui/primitives';
+import { Button, Card, ProgressBar, Tag, type IconName } from '@/components/ui/primitives';
 import { AppText } from '@/components/ui/text';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import type { QuizQuestion } from '@/types/quiz';
+
+export type ReviewFilter = 'all' | 'missed';
 
 type Props = {
   moduleName: string;
   questions: QuizQuestion[];
   answers: (number | null)[];
   accent: string;
+  onReview: (filter: ReviewFilter) => void;
   onNewQuiz: () => void;
   onChangeModule: () => void;
 };
@@ -21,21 +23,21 @@ function verdict(pct: number) {
   if (pct >= 90) return 'Excellent work!';
   if (pct >= 70) return 'Great job!';
   if (pct >= 50) return 'Good effort. Review the ones you missed.';
-  return 'Keep practising. The explanations below will help.';
+  return 'Keep practising. The explanations will help.';
 }
 
-/** Final score, subtopics to revisit, and a review of every question. */
-export function QuizResults({ moduleName, questions, answers, accent, onNewQuiz, onChangeModule }: Props) {
+/** Final score, subtopics to revisit, and entry points to the page-by-page review. */
+export function QuizResults({ moduleName, questions, answers, accent, onReview, onNewQuiz, onChangeModule }: Props) {
   const { colors } = useTheme();
-  const [filter, setFilter] = useState<'all' | 'missed'>('all');
 
   const isCorrect = (i: number) => answers[i] === questions[i].correctIndex;
   const correct = questions.filter((_, i) => isCorrect(i)).length;
   const total = questions.length;
+  const missed = total - correct;
   const pct = total > 0 ? Math.round((correct / total) * 100) : 0;
-  const missed = questions.map((_, i) => i).filter((i) => !isCorrect(i));
-  const reviewSubtopics = [...new Set(missed.map((i) => questions[i].subtopic).filter(Boolean))];
-  const shown = filter === 'missed' ? missed : questions.map((_, i) => i);
+  const reviewSubtopics = [
+    ...new Set(questions.filter((_, i) => !isCorrect(i)).map((q) => q.subtopic).filter(Boolean)),
+  ];
   const scoreColor = pct >= 70 ? colors.success : pct >= 50 ? colors.warning : colors.danger;
 
   return (
@@ -67,55 +69,89 @@ export function QuizResults({ moduleName, questions, answers, accent, onNewQuiz,
             </View>
           </View>
         ) : null}
-
-        <View style={styles.actions}>
-          <Button label="New quiz" icon="refresh" onPress={onNewQuiz} />
-          <Button label="Choose another module" variant="secondary" onPress={onChangeModule} />
-        </View>
       </Card>
 
-      <View style={styles.reviewHeader}>
-        <AppText variant="heading" style={styles.flex}>
-          Review answers
-        </AppText>
-        <Chip label="All" selected={filter === 'all'} onPress={() => setFilter('all')} />
-        <Chip
-          label={`Missed (${missed.length})`}
-          selected={filter === 'missed'}
-          onPress={() => setFilter('missed')}
+      {/* Review, one question per page */}
+      <Card style={styles.menu}>
+        <MenuRow
+          icon="albums-outline"
+          color={colors.primary}
+          title="Review all answers"
+          detail={`${total} ${total === 1 ? 'question' : 'questions'}, one at a time`}
+          onPress={() => onReview('all')}
         />
-      </View>
+        {missed > 0 ? (
+          <>
+            <View style={[styles.divider, { backgroundColor: colors.border }]} />
+            <MenuRow
+              icon="close-circle-outline"
+              color={colors.danger}
+              title="Review missed questions"
+              detail={`${missed} to go over`}
+              onPress={() => onReview('missed')}
+            />
+          </>
+        ) : null}
+      </Card>
 
-      {shown.length === 0 ? (
-        <AppText variant="body" muted style={styles.center}>
-          Nothing missed. Every answer was right!
-        </AppText>
-      ) : (
-        shown.map((i) => (
-          <QuestionCard
-            key={i}
-            question={questions[i]}
-            index={i}
-            total={total}
-            selected={answers[i] ?? null}
-            revealed
-            accent={accent}
-          />
-        ))
-      )}
+      <View style={styles.actions}>
+        <Button label="New quiz" icon="refresh" onPress={onNewQuiz} />
+        <Button label="Choose another module" variant="secondary" onPress={onChangeModule} />
+      </View>
     </View>
   );
 }
 
+function MenuRow({
+  icon,
+  color,
+  title,
+  detail,
+  onPress,
+}: {
+  icon: IconName;
+  color: string;
+  title: string;
+  detail: string;
+  onPress: () => void;
+}) {
+  const { colors } = useTheme();
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={title}
+      accessibilityHint={detail}
+      style={({ pressed }) => [styles.menuRow, pressed && { backgroundColor: colors.surfaceAlt }]}>
+      <Ionicons name={icon} size={22} color={color} />
+      <View style={styles.flex}>
+        <AppText variant="subheading">{title}</AppText>
+        <AppText variant="caption" muted>
+          {detail}
+        </AppText>
+      </View>
+      <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
+    </Pressable>
+  );
+}
+
 const styles = StyleSheet.create({
-  container: { gap: Spacing.xl },
+  container: { gap: Spacing.lg },
   flex: { flex: 1 },
-  center: { textAlign: 'center' },
   summary: { gap: Spacing.md },
   score: { flexDirection: 'row', alignItems: 'baseline', gap: Spacing.md },
   scoreValue: { fontSize: 44, lineHeight: 52, fontWeight: '800', letterSpacing: -1 },
   review: { gap: Spacing.sm },
   tags: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm },
-  actions: { gap: Spacing.sm, marginTop: Spacing.xs },
-  reviewHeader: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, marginBottom: -Spacing.sm },
+  menu: { padding: 0, overflow: 'hidden' },
+  menuRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.md,
+    paddingHorizontal: Spacing.lg,
+    paddingVertical: Spacing.md,
+    minHeight: 60,
+  },
+  divider: { height: StyleSheet.hairlineWidth, marginLeft: Spacing.lg + 22 + Spacing.md },
+  actions: { gap: Spacing.sm },
 });

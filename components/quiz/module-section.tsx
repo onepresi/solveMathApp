@@ -2,7 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { Fragment } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { Card, IconBadge, Tag } from '@/components/ui/primitives';
+import { Card, IconBadge, Tag, type IconName } from '@/components/ui/primitives';
 import { AppText } from '@/components/ui/text';
 import type { QuizModule, QuizSection } from '@/constants/quiz-modules';
 import { Spacing } from '@/constants/theme';
@@ -11,10 +11,13 @@ import { useTheme } from '@/hooks/use-theme';
 type Props = {
   section: QuizSection;
   onSelect: (module: QuizModule) => void;
+  /** What tapping a module opens, for screen readers, e.g. "quiz" or "lessons". */
+  actionLabel?: string;
+  actionIcon?: IconName;
 };
 
-/** A subject (e.g. Calculus) and its course modules. Tapping a module starts a quiz. */
-export function ModuleSection({ section, onSelect }: Props) {
+/** A subject (e.g. Calculus) and its course modules. Used by the Quiz and Learn tabs. */
+export function ModuleSection({ section, onSelect, actionLabel = 'quiz', actionIcon = 'play-circle' }: Props) {
   const { colors } = useTheme();
   const count = section.modules.length;
 
@@ -37,7 +40,7 @@ export function ModuleSection({ section, onSelect }: Props) {
             <Pressable
               onPress={() => onSelect(module)}
               accessibilityRole="button"
-              accessibilityLabel={`${module.name} quiz`}
+              accessibilityLabel={`${module.name} ${actionLabel}`}
               accessibilityHint={module.summary}
               style={({ pressed }) => [styles.row, pressed && { backgroundColor: colors.surfaceAlt }]}>
               <View style={styles.rowText}>
@@ -51,7 +54,11 @@ export function ModuleSection({ section, onSelect }: Props) {
                   {module.summary}
                 </AppText>
               </View>
-              <Ionicons name="play-circle" size={28} color={section.color} />
+              <Ionicons
+                name={actionIcon}
+                size={actionIcon === 'chevron-forward' ? 18 : 28}
+                color={actionIcon === 'chevron-forward' ? colors.textMuted : section.color}
+              />
             </Pressable>
           </Fragment>
         ))}
