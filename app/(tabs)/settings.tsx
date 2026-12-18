@@ -1,8 +1,9 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import Constants from 'expo-constants';
+import * as MailComposer from 'expo-mail-composer';
 import { router } from 'expo-router';
 import { Children, useState, type ReactNode } from 'react';
-import { Platform, Pressable, StyleSheet, Switch, View, type SwitchProps } from 'react-native';
+import { Linking, Platform, Pressable, StyleSheet, Switch, View, type SwitchProps } from 'react-native';
 
 import { Card, IconBadge, type IconName } from '@/components/ui/primitives';
 import { Screen } from '@/components/ui/screen';
@@ -11,6 +12,26 @@ import { Spacing, TopicColors } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { confirmDestructive, notify } from '@/lib/dialogs';
 import { countProblems, deleteAllScans, useSavedScans } from '@/lib/saved-store';
+
+const FEEDBACK_EMAIL = 'feedback@solvemath.io';
+const APP_VERSION = Constants.expoConfig?.version ?? '1.0.0';
+
+/**
+ * Opens a new email to the feedback address: the system compose sheet on
+ * iOS/Android, falling back to the default mail app via mailto.
+ */
+async function sendFeedback() {
+  const subject = 'solveMath feedback';
+  try {
+    if (Platform.OS !== 'web' && (await MailComposer.isAvailableAsync())) {
+      await MailComposer.composeAsync({ recipients: [FEEDBACK_EMAIL], subject });
+      return;
+    }
+    await Linking.openURL(`mailto:${FEEDBACK_EMAIL}?subject=${encodeURIComponent(subject)}`);
+  } catch {
+    notify('No mail app found', `You can email your feedback to ${FEEDBACK_EMAIL}.`);
+  }
+}
 
 export default function SettingsScreen() {
   const { colors } = useTheme();
@@ -84,7 +105,13 @@ export default function SettingsScreen() {
 
       <Group title="Support">
         <Row icon="help-buoy-outline" color={TopicColors.algebra} label="Help center" />
-        <Row icon="chatbubble-ellipses-outline" color={TopicColors.arithmetic} label="Send feedback" />
+        <Row
+          icon="chatbubble-ellipses-outline"
+          color={TopicColors.arithmetic}
+          label="Send feedback"
+          value={FEEDBACK_EMAIL}
+          onPress={sendFeedback}
+        />
         <Row icon="shield-checkmark-outline" color={colors.textMuted} label="Privacy policy" />
         <Row icon="document-text-outline" color={colors.textMuted} label="Terms of service" />
       </Group>
@@ -96,7 +123,7 @@ export default function SettingsScreen() {
         </AppText>
       </View>
       <AppText variant="caption" muted style={styles.version}>
-        Version {Constants.expoConfig?.version ?? '1.0.0'}
+        Version {APP_VERSION}
       </AppText>
     </Screen>
   );
