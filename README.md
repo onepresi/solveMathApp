@@ -6,7 +6,7 @@ React Native + Expo **SDK 54** app using Expo Router. Photo scanning and solving
 
 ```bash
 npm install
-cp .env.example .env   # then set OPENAI_API_KEY (the OpenAI account needs API credits)
+echo 'OPENAI_API_KEY=your-key-here' > .env   # the OpenAI account needs API credits
 npx expo start         # then press i (iOS), a (Android), or w (web), or scan the QR code with Expo Go
 ```
 
@@ -58,7 +58,7 @@ The Saved tab supports search (questions, answers, concepts) and topic filters. 
 ## Keys and secrets
 
 - **The API key never ships in the app.** `OPENAI_API_KEY` lives only in `.env`, which is git-ignored, and is read only by the server code in [server/openai.ts](server/openai.ts), which the API routes in `app/api/` use. Expo keeps API routes out of the client bundle. Never rename it with an `EXPO_PUBLIC_` prefix, which would bundle it into the app.
-- No keys are hardcoded anywhere in the source. `.env.example` is the committed template.
+- No keys are hardcoded anywhere in the source.
 - `.gitignore` also excludes other credential files (service-account JSON, keystores, `.p8`/`.p12`/`.pem`) and personal editor/assistant settings.
 - For a production build, set `OPENAI_API_KEY` as a secret on the server host (e.g. EAS Hosting environment variables), not in the app.
 

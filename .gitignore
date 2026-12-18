@@ -30,10 +30,9 @@ yarn-error.*
 .DS_Store
 *.pem
 
-# env files (secrets). .env.example is committed as a template; never commit real keys.
+# env files (secrets). Never commit real keys.
 .env
 .env.*
-!.env.example
 
 # Other credentials (EAS / Google / Apple service accounts, keystores)
 credentials.json
