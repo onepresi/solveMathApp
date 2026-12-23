@@ -38,7 +38,7 @@ The Learn tab uses the same module catalog as quizzes ([constants/quiz-modules.t
 
 ## Quizzes
 
-The Quiz tab lists undergraduate course modules grouped by subject (Calculus, Linear Algebra, Differential Equations, Analysis, Abstract Algebra, Discrete Mathematics, Probability & Statistics, Numerical & Applied). The catalog and each module's syllabus live in [constants/quiz-modules.ts](constants/quiz-modules.ts).
+The Quiz tab lists undergraduate course modules grouped by subject (Calculus, Linear Algebra, Differential Equations, Analysis, Abstract Algebra, Discrete Mathematics, Probability & Statistics, Numerical & Applied, Operations Research). The catalog and each module's syllabus live in [constants/quiz-modules.ts](constants/quiz-modules.ts).
 
 1. Pick the number of questions (5, 10, 15, 20, 30, 40, or 50) and how answers are shown: **Instant feedback** (right/wrong and the working after each question) or **Review at the end**.
 2. Tap a module. The app plans the quiz ([lib/quiz-plan.ts](lib/quiz-plan.ts): a subtopic and difficulty per question, easiest first) and requests it from `/api/quiz` ([app/api/quiz+api.ts](app/api/quiz+api.ts)) in batches: 3 questions first, then batches of up to 5, at most 4 at a time ([lib/quiz-client.ts](lib/quiz-client.ts)). The quiz starts as soon as the first batch arrives while the rest are written in the background. The server only accepts subtopics from the module's syllabus and shuffles each question's options. A failed batch is retried once; if it still fails, the quiz is a little shorter.
