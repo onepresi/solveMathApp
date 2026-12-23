@@ -4,7 +4,7 @@
  */
 
 /** How many questions a quiz can have. */
-export const QUIZ_LENGTHS = [5, 10, 15, 20, 30, 40, 50] as const;
+export const QUIZ_LENGTHS = [10, 20, 30, 40, 50] as const;
 export type QuizLength = (typeof QUIZ_LENGTHS)[number];
 export const DEFAULT_QUIZ_LENGTH: QuizLength = 10;
 
